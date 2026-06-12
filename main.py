@@ -1,13 +1,26 @@
 from fastmcp import FastMCP
 import os
 import sqlite3
+import logging
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "expenses.db")
+logging.basicConfig(level=logging.DEBUG)
+
+DB_PATH = os.path.join("/tmp", "expenses.db")
 CATEGORIES_PATH = os.path.join(os.path.dirname(__file__), "categories.json")
 
 mcp = FastMCP("ExpenseTracker")
 
 def init_db():
+    db_dir = os.path.dirname(DB_PATH)
+    if db_dir and not os.path.exists(db_dir):
+        os.makedirs(db_dir, exist_ok=True)
+
+    if not os.access(db_dir or ".", os.W_OK):
+        raise PermissionError(f"Database directory is not writable: {db_dir or '.'}")
+
+    logging.debug(f"DB path: {DB_PATH}")
+    logging.debug(f"Dir writable: {os.access(db_dir or '.', os.W_OK)}")
+
     with sqlite3.connect(DB_PATH) as c:
         c.execute("""
             CREATE TABLE IF NOT EXISTS expenses(
@@ -31,7 +44,7 @@ def add_expense(date, amount, category, subcategory="", note=""):
             (date, amount, category, subcategory, note)
         )
         return {"status": "ok", "id": cur.lastrowid}
-    
+
 @mcp.tool()
 def list_expenses(start_date, end_date):
     '''List expense entries within an inclusive date range.'''
